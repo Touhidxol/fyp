@@ -305,7 +305,7 @@ def generate_test_for_request(
         if not coding_problems:
             raise NoCodingContentError(
                 "Could not create coding problems from this material. "
-                "It may not be about 2 or computation."
+                "It may not be about algorithm or computation."
             )
 
     test = generate_test(
