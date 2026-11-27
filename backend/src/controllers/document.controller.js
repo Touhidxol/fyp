@@ -55,7 +55,7 @@ export const upload = async (req, res) => {
         });
     } catch (error) {
         await discard(req.file);
-        res.status(500).json({ success: false, message: error.message });
+        res.status(error.status || 500).json({ success: false, message: error.message });
     }
 };
 

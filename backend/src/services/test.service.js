@@ -4,6 +4,10 @@ import Attempt from "../models/Attempt.js";
 import { isCompilerConfigured, CompilerError } from "./compiler.service.js";
 import { buildVerifiedCodingQuestions } from "./codingGeneration.service.js";
 import { CODING_MINUTES_EACH } from "../config/coding.js";
+import { httpError } from "../utils/httpError.js";
+import { MAX_TESTS_PER_NOTEBOOK, MAX_TESTS_PER_DAY } from "../config/limits.js";
+
+const generating = new Set();
 
 // AI output (snake_case) + verified coding questions → our Test document
 const mapGeneratedTest = (g, codingQuestions = []) => {
@@ -14,6 +18,7 @@ const mapGeneratedTest = (g, codingQuestions = []) => {
         questions: s.questions.map((q) => ({
             question: q.question,
             type: q.type ?? "short_answer",
+            topic: (q.topic ?? "").trim(),
             marks: q.marks,
             difficulty: q.difficulty,
             options: q.options ?? [],
@@ -50,9 +55,12 @@ const mapGeneratedTest = (g, codingQuestions = []) => {
     };
 };
 
-export const createTestForNotebook = async ({
-    userId, notebookId, query, numQuestions, difficulty, duration, numCoding = 0
-}) => {
+export const createTestForNotebook = async ({ userId, notebookId, query, numQuestions, difficulty, duration, numCoding = 0 }) => {
+    const lock = String(userId);
+    if (generating.has(lock)) {
+        throw httpError(429, "A test is already being generated. Wait for it to finish.");
+    }
+    generating.add(lock);
     // Fail before spending any Gemini call if coding can't be verified anyway
     if (numCoding > 0 && !isCompilerConfigured()) {
         throw new CompilerError(
@@ -61,32 +69,58 @@ export const createTestForNotebook = async ({
         );
     }
 
-    const generated = await generateTestFromAI({
-        notebookId, query, numQuestions, difficulty, duration, numCoding
-    });
+    try {
+        await assertWithinLimits(userId, notebookId);
 
-    let codingQuestions = [];
-    if (numCoding > 0) {
-        codingQuestions = await buildVerifiedCodingQuestions(
-            generated.coding_problems ?? [],
-            numCoding
-        );
+        const generated = await generateTestFromAI({
+            notebookId, query, numQuestions, difficulty, duration, numCoding
+        });
 
-        if (codingQuestions.length === 0) {
-            const e = new Error(
-                "None of the generated coding problems passed verification. Please try again."
+        let codingQuestions = [];
+        if (numCoding > 0) {
+            codingQuestions = await buildVerifiedCodingQuestions(
+                generated.coding_problems ?? [],
+                numCoding
             );
-            e.status = 502;
-            throw e;
+
+            if (codingQuestions.length === 0) {
+                const e = new Error(
+                    "None of the generated coding problems passed verification. Please try again."
+                );
+                e.status = 502;
+                throw e;
+            }
         }
+
+        return await Test.create({
+            userId,
+            notebookId,
+            query,
+            ...mapGeneratedTest(generated, codingQuestions)
+        });
+    } finally {
+        generating.delete(lock);
     }
 
-    return await Test.create({
-        userId,
-        notebookId,
-        query,
-        ...mapGeneratedTest(generated, codingQuestions)
-    });
+};
+
+const assertWithinLimits = async (userId, notebookId) => {
+    const inNotebook = await Test.countDocuments({ userId, notebookId });
+    if (inNotebook >= MAX_TESTS_PER_NOTEBOOK) {
+        throw httpError(
+            409,
+            `A notebook can hold at most ${MAX_TESTS_PER_NOTEBOOK} tests. Delete one to generate another.`
+        );
+    }
+
+    const since = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const today = await Test.countDocuments({ userId, createdAt: { $gte: since } });
+    if (today >= MAX_TESTS_PER_DAY) {
+        throw httpError(
+            429,
+            `You can generate at most ${MAX_TESTS_PER_DAY} tests per 24 hours. Try again later.`
+        );
+    }
 };
 
 const listFields = "-sections"; // lists don't need every question

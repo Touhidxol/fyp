@@ -164,6 +164,7 @@ class Question(BaseModel):
     question_number: int
     question: str
     type: Literal["mcq"]
+    topic: str  # short concept label, e.g. "Eigenvalues"
     options: list[str]  # 2 to 6 options (True/False questions have exactly 2)
     marks: int
     difficulty: str
@@ -244,6 +245,9 @@ def generate_test(user_query, context, num_questions, difficulty, duration_minut
         - Generate EXACTLY {num_questions} questions in total.
         - EVERY question must be type "mcq". Never write short-answer questions,
           even if the user request asks for them.
+        - Every question needs a "topic": a 2 to 4 word Title Case label for the
+          single concept it tests. Reuse the exact same label for questions on
+          the same concept, so labels can be grouped later.
         - Each question has exactly 4 options, and exactly one is correct.
         - Each question has between 2 and 6 options, and exactly one is correct.
         - Use 4 options for most questions. Use exactly 2 options ["True", "False"]

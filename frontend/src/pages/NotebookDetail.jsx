@@ -13,6 +13,7 @@ import InstructionBar from '../components/InstructionBar'
 import { formatDate } from '../utils/format'
 
 const MAX_FILE_MB = 25 // keep equal to the backend/ai-service limit
+const MAX_DOCUMENTS = 5 // keep equal to MAX_DOCUMENTS_PER_NOTEBOOK in the backend
 
 const NotebookDetail = () => {
     const { id } = useParams()
@@ -171,10 +172,11 @@ const NotebookDetail = () => {
                                 <button
                                     className="btn btn-primary btn-sm"
                                     onClick={() => fileInput.current.click()}
-                                    disabled={uploading}
+                                    disabled={uploading || notebook.documents.length >= MAX_DOCUMENTS}
                                 >
                                     {uploading ? 'Uploading…' : 'Upload PDF'}
                                 </button>
+                                <span className="ledger-meta">{notebook.documents.length}/{MAX_DOCUMENTS}</span>
                             </div>
                         </div>
 
