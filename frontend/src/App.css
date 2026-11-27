@@ -1632,3 +1632,20 @@ button.option:hover {
     padding: 0 20px;
   }
 }
+
+.topic-bar {
+  width: 140px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--bg);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.topic-bar span {
+  display: block;
+  height: 100%;
+  background: var(--primary);
+}
+.topic-bar span.weak {
+  background: var(--danger);
+}
