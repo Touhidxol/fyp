@@ -5,6 +5,7 @@ import { listTests } from '../api/tests'
 import { listAttempts } from '../api/attempts'
 import { formatDate } from '../utils/format'
 import EmptyState from '../components/EmptyState'
+import { getTopicStats } from '../api/analytics'
 
 const Dashboard = () => {
     const [notebooks, setNotebooks] = useState([])
@@ -12,13 +13,12 @@ const Dashboard = () => {
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState('')
     const [attempts, setAttempts] = useState([])
+    const [topics, setTopics] = useState([])
 
     useEffect(() => {
-        Promise.all([listNotebooks(), listTests(), listAttempts()])
-            .then(([nbs, ts, ats]) => {
-                setNotebooks(nbs)
-                setTests(ts)
-                setAttempts(ats)
+        Promise.all([listNotebooks(), listTests(), listAttempts(), getTopicStats()])
+            .then(([nbs, ts, ats, tps]) => {
+                setNotebooks(nbs); setTests(ts); setAttempts(ats); setTopics(tps)
             })
             .catch((err) => setError(err.message))
             .finally(() => setLoading(false))
@@ -143,6 +143,26 @@ const Dashboard = () => {
                                 <Link to="/create-test" className="btn btn-secondary">Create a test</Link>
                             </div>
                         </div>
+                        
+                        {topics.length > 0 && (
+                            <>
+                                <h3 style={{ margin: '28px 0 14px' }}>Topic performance</h3>
+                                <div className="ledger">
+                                    {topics.slice(0, 6).map((t) => (
+                                        <div className="ledger-row" key={t.topic}>
+                                            <div className="ledger-body">
+                                                <h4>{t.topic}</h4>
+                                                <p>{t.correct}/{t.questions} correct · {t.earned}/{t.possible} marks</p>
+                                            </div>
+                                            <div className="topic-bar">
+                                                <span className={t.weak ? 'weak' : ''} style={{ width: `${t.accuracy}%` }} />
+                                            </div>
+                                            <span className="ledger-meta num">{t.accuracy}%</span>
+                                        </div>
+                                    ))}
+                                </div>
+                            </>
+                        )}
 
                         <h3 style={{ margin: '28px 0 14px' }}>Recent activity</h3>
                         <div className="ledger">

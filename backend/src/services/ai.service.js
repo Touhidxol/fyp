@@ -6,9 +6,10 @@ const aiBaseURL = () => process.env.AI_SERVICE_URL || "http://localhost:8000";
 export const generateTestFromAI = async ({
     notebookId, query, numQuestions, difficulty, duration, numCoding = 0
 }) => {
+    const baseURL = process.env.AI_SERVICE_URL || "http://localhost:8000";
 
     try {
-        const { data } = await axios.post(`${aiBaseURL}/generate-test`,
+        const { data } = await axios.post(`${baseURL}/generate-test`,
             {
                 notebook_id: notebookId,
                 query,
@@ -28,12 +29,13 @@ export const generateTestFromAI = async ({
             e.status = [404, 422].includes(err.response.status) ? err.response.status : 502;
             throw e;
         }
+        // No HTTP response at all: log why, so "unreachable" is diagnosable
+        console.error(`AI service call to ${baseURL} failed:`, err.code, err.message);
         const e = new Error("AI service is unreachable");
         e.status = 503;
         throw e;
     }
 };
-
 
 const aiError = async (res) => {
     const body = await res.json().catch(() => ({}));

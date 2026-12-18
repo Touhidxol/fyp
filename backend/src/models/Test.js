@@ -81,6 +81,7 @@ const questionSchema = new mongoose.Schema(
             enum: ["mcq", "short_answer", "coding"],
             default: "short_answer"
         },
+        topic: { type: String, default: "", trim: true },
         marks: { type: Number, required: true },
         difficulty: { type: String, default: "" },
         options: { type: [String], default: [] },

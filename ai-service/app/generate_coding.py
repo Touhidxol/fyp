@@ -39,6 +39,7 @@ class DraftSample(BaseModel):
 
 class DraftProblem(BaseModel):
     title: str
+    topic: str
     statement: str
     input_format: str
     output_format: str

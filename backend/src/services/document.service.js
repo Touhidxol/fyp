@@ -1,6 +1,8 @@
 import fs from "fs";
 import mongoose from "mongoose";
 import Notebook from "../models/Notebook.js";
+import { httpError } from "../utils/httpError.js";
+import { MAX_DOCUMENTS_PER_NOTEBOOK } from "../config/limits.js";
 import { ingestDocumentToAI, deleteDocumentFromAI } from "./ai.service.js";
 
 // Atomic update of one document inside a notebook (no read-modify-save races)
@@ -27,10 +29,21 @@ export const addDocument = async ({ notebookId, userId, file }) => {
         status: "processing"
     };
 
-    await Notebook.updateOne(
-        { _id: notebookId, userId },
+    const res = await Notebook.updateOne(
+        {
+            _id: notebookId,
+            userId,
+            [`documents.${MAX_DOCUMENTS_PER_NOTEBOOK - 1}`]: { $exists: false }
+        },
         { $push: { documents: document } }
     );
+
+    if (res.matchedCount === 0) {
+        throw httpError(
+            409,
+            `A notebook can hold at most ${MAX_DOCUMENTS_PER_NOTEBOOK} documents. Delete one to upload another.`
+        );
+    }
 
     return document;
 };
@@ -82,7 +95,7 @@ export const removeDocument = async ({ notebookId, documentId, userId }) => {
         { _id: notebookId },
         { $pull: { documents: { _id: document._id } } }
     );
-    await fs.promises.unlink(document.path).catch(() => {});
+    await fs.promises.unlink(document.path).catch(() => { });
 
     return document;
 };

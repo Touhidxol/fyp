@@ -57,6 +57,7 @@ const verifyDraft = async (draft) => {
         question: {
             question: `${draft.title}\n\n${draft.statement}`,
             type: "coding",
+            topic: draft.topic || draft.title,
             marks: CODING_MARKS[draft.difficulty] ?? 10,
             difficulty: draft.difficulty,
             options: [],
